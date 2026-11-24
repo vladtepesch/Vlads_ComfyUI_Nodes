@@ -1,6 +1,17 @@
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 
+if (!document.getElementById("vlad-wildcard-combination-count-layout")) {
+    const style = document.createElement("style");
+    style.id = "vlad-wildcard-combination-count-layout";
+    style.textContent = `
+        .lg-node-widgets:has([data-widget-name="combination_count"]) {
+        grid-template-rows: auto minmax(min-content, 120px) min-content min-content min-content min-content !important;
+        }
+    `;
+    document.head.append(style);
+}
+
 const getWidgetInput = (widget) => widget.inputEl ?? widget.element?.querySelector?.("input, textarea");
 
 api.addEventListener("vlad-wildcard-feedback", (event) => {
@@ -26,14 +37,24 @@ app.registerExtension({
         const populatedWidget = getWidget("populated_text");
         const modeWidget = getWidget("mode");
         const wildcardWidget = getWidget("Select to add Wildcard");
-        const countWidget = getWidget("Combination count");
-        if (!promptWidget || !populatedWidget || !modeWidget || !wildcardWidget || !countWidget) {
-            console.error("[Vlad Wildcard Processor] Expected prompt, selector, and count widgets were not created.");
+        if (!promptWidget || !populatedWidget || !modeWidget || !wildcardWidget) {
+            console.error("[Vlad Wildcard Processor] Expected prompt and selector widgets were not created.");
             return;
         }
+        const countDisplay = document.createElement("div");
+        const countLabel = document.createElement("span");
+        const countValue = document.createElement("span");
+        countLabel.textContent = "Combination count";
+        countValue.textContent = "1";
+        countValue.setAttribute("aria-live", "polite");
+        countDisplay.style.display = "flex";
+        countDisplay.style.justifyContent = "space-between";
+        countDisplay.style.borderRadius = "4px";
+        countDisplay.style.color = "var(--input-text, #ddd)";
+        countDisplay.append(countLabel, countValue);
+        node.addDOMWidget("combination_count", "div", countDisplay, { serialize: false, hideOnZoom: false });
         const promptInput = getWidgetInput(promptWidget);
         const populatedInput = getWidgetInput(populatedWidget);
-        const countInput = getWidgetInput(countWidget);
 
         const placeholder = "Select the Wildcard to add to the text";
         let countTimer;
@@ -47,7 +68,7 @@ app.registerExtension({
                 const text = modeWidget.value === "populate" || modeWidget.value === true
                     ? promptWidget.value
                     : populatedWidget.value;
-                countWidget.value = "Counting...";
+                countValue.textContent = "Counting...";
                 try {
                     const response = await api.fetchApi("/vlad_wildcard/combinations", {
                         method: "POST",
@@ -57,10 +78,10 @@ app.registerExtension({
                     const result = await response.json();
                     if (requestId !== countRequest) return;
                     if (!response.ok) throw new Error(result.error || `HTTP ${response.status}`);
-                    countWidget.value = BigInt(result.count).toLocaleString();
+                    countValue.textContent = BigInt(result.count).toLocaleString();
                 } catch (error) {
                     if (requestId === countRequest) {
-                        countWidget.value = "Unavailable";
+                        countValue.textContent = "Unavailable";
                         console.error("[Vlad Wildcard Processor] Cannot count combinations:", error);
                     }
                 }
@@ -71,10 +92,6 @@ app.registerExtension({
 
         promptInput?.setAttribute("placeholder", "Wildcard Prompt (User input)");
         populatedInput?.setAttribute("placeholder", "Populated Prompt");
-        if (countInput) {
-            countInput.readOnly = true;
-            countInput.setAttribute("readonly", "");
-        }
 
         for (const widget of [promptWidget, populatedWidget]) {
             const callback = widget.callback;

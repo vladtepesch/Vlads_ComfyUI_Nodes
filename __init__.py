@@ -18,16 +18,14 @@ class VladWildcardProcessor:
                 "populated_text": ("STRING", {
                     "multiline": True,
                     "dynamicPrompts": False,
-                    "tooltip": "The text used in fixed and reproduce modes. Wildcard syntax is supported.",
+                    "tooltip": "The text that will be send. HGets overwritten in populate mode.",
                 }),
-                "mode": (["populate", "fixed", "reproduce"], {
-                    "default": "populate",
-                    "tooltip": (
-                        "populate: Process wildcard_text.\n"
-                        "fixed: Process populated_text.\n"
-                        "reproduce: Process populated_text for reproducing a saved result."
-                    ),
-                }),
+                "mode": (["populate", "fixed", "reproduce"], {"default": "populate", "tooltip":
+                    "populate: Before running the workflow, it overwrites the existing value of 'populated_text' with the prompt processed from 'wildcard_text'. In this mode, 'populated_text' cannot be edited.\n"
+                    "fixed: Ignores wildcard_text and keeps 'populated_text' as is. You can edit 'populated_text' in this mode.\n"
+                    "reproduce: This mode operates as 'fixed' mode only once for reproduction, and then it switches to 'populate' mode.\n"
+                    "Fixed also pauses automatic seed changes, including choices in populated_text. Use populate for automatic variation."
+                    }),
                 "seed": ("INT", {
                     "default": 0,
                     "min": 0,
@@ -35,10 +33,6 @@ class VladWildcardProcessor:
                     "tooltip": "Determines the seed-indexed wildcard selections.",
                 }),
                 "Select to add Wildcard": (["Select the Wildcard to add to the text"] + get_wildcard_list(),),
-                "Combination count": ("STRING", {
-                    "default": "1",
-                    "tooltip": "Number of possible selections in the current prompt, including nested wildcards.",
-                }),
             },
             "hidden": {"prompt": "PROMPT", "unique_id": "UNIQUE_ID"},
         }
