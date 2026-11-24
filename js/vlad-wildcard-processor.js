@@ -6,7 +6,7 @@ if (!document.getElementById("vlad-wildcard-combination-count-layout")) {
     style.id = "vlad-wildcard-combination-count-layout";
     style.textContent = `
         .lg-node-widgets:has([data-widget-name="combination_count"]) {
-        grid-template-rows: auto minmax(min-content, 120px) min-content min-content min-content min-content !important;
+            grid-template-rows: auto minmax(min-content, 120px) min-content min-content min-content min-content !important;
         }
     `;
     document.head.append(style);
@@ -41,6 +41,9 @@ app.registerExtension({
             console.error("[Vlad Wildcard Processor] Expected prompt and selector widgets were not created.");
             return;
         }
+        // Legacy DOM widget rows reserve 20px outside the element's height.
+        populatedWidget.options.getMaxHeight = () => 140;
+
         const countDisplay = document.createElement("div");
         const countLabel = document.createElement("span");
         const countValue = document.createElement("span");
@@ -52,7 +55,13 @@ app.registerExtension({
         countDisplay.style.borderRadius = "4px";
         countDisplay.style.color = "var(--input-text, #ddd)";
         countDisplay.append(countLabel, countValue);
-        node.addDOMWidget("combination_count", "div", countDisplay, { serialize: false, hideOnZoom: false });
+        node.addDOMWidget("combination_count", "div", countDisplay, {
+            serialize: false,
+            hideOnZoom: false,
+            getMinHeight: () => 40,
+            getMaxHeight: () => 40,
+        });
+        node.setDirtyCanvas(true, true);
         const promptInput = getWidgetInput(promptWidget);
         const populatedInput = getWidgetInput(populatedWidget);
 
