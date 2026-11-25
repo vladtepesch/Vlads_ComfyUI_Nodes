@@ -1,7 +1,7 @@
 from aiohttp import web
 from server import PromptServer
 
-from .wildcard_processor import CombinationCountTooComplex, count_combinations, process
+from .wildcard_processor import CombinationCountTooComplex, count_combinations, process_with_indices
 
 
 def _constant_text(value, prompt):
@@ -64,7 +64,9 @@ def on_prompt(json_data):
             seed = _constant_int(inputs["seed"], prompt)
             multiplicity = _constant_int(inputs.get("multiplicity", 1), prompt)
             if text is not None and seed is not None and multiplicity is not None:
-                inputs["populated_text"] = process(text, seed, multiplicity)
+                inputs["populated_text"], inputs["_vlad_option_indices"] = process_with_indices(
+                    text, seed, multiplicity
+                )
                 inputs["mode"] = "reproduce"
                 PromptServer.instance.send_sync(
                     "vlad-wildcard-feedback",

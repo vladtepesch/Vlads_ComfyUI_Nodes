@@ -567,10 +567,20 @@ class VladWildcardProcessor:
 
     def doit(self, *args, **kwargs):
         mode = kwargs["mode"]
-        text = kwargs["wildcard_text"] if mode == "populate" or mode is True else kwargs["populated_text"]
-        processed_text, option_indices = process_with_indices(
-            text=text,
-            seed=kwargs["seed"],
-            multiplicity=kwargs.get("multiplicity", 1),
-        )
+        prompt = kwargs["prompt"]
+        node = prompt.get(kwargs["unique_id"], {})
+        node_inputs = node.get("inputs", {}) if isinstance(node, dict) else {}
+        preprocessed_indices = node_inputs.get("_vlad_option_indices")
+
+        if mode == "reproduce" and isinstance(preprocessed_indices, list):
+            processed_text = kwargs["populated_text"]
+            option_indices = preprocessed_indices
+        else:
+            text = kwargs["wildcard_text"] if mode == "populate" or mode is True else kwargs["populated_text"]
+            processed_text, option_indices = process_with_indices(
+                text=text,
+                seed=kwargs["seed"],
+                multiplicity=kwargs.get("multiplicity", 1),
+            )
+        print(f"[Vlad Wildcard Processor] option indices: {option_indices}")
         return (processed_text, option_indices)
