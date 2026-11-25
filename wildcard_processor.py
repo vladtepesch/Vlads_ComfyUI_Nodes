@@ -140,10 +140,11 @@ def _remove_comments(text):
     return "\n".join(lines)
 
 
-def process(text, seed=None):
-    """Expand wildcard syntax using seed digits as mixed-radix choice indices."""
+def process_with_indices(text, seed=None):
+    """Expand wildcard syntax and return selected zero-based option indices."""
     remaining_seed = int(seed or 0) & 0xFFFFFFFFFFFFFFFF
     wildcards = _load_wildcards()
+    option_indices = []
 
     def take_index(radix):
         nonlocal remaining_seed
@@ -218,11 +219,14 @@ def process(text, seed=None):
                 minimum = min(minimum, maximum)
                 select_count = minimum + take_index(maximum - minimum + 1)
 
-            remaining = list(options)
+            remaining_indices = list(range(len(options)))
             selected = []
-            for _ in range(min(select_count, len(remaining))):
-                selected_index = choose_index(remaining)
-                selected.append(_strip_weight(remaining.pop(selected_index)))
+            for _ in range(min(select_count, len(remaining_indices))):
+                remaining_options = [options[index] for index in remaining_indices]
+                selected_position = choose_index(remaining_options)
+                selected_index = remaining_indices.pop(selected_position)
+                option_indices.append(selected_index)
+                selected.append(_strip_weight(options[selected_index]))
 
             replaced = True
             return separator.join(selected)
@@ -239,7 +243,9 @@ def process(text, seed=None):
 
         for match, options in resolved:
             if options:
-                selected = _strip_weight(options[choose_index(options)])
+                selected_index = choose_index(options)
+                option_indices.append(selected_index)
+                selected = _strip_weight(options[selected_index])
                 text_value = text_value.replace(f"__{match}__", selected, 1)
                 replaced = True
             elif "/" not in _normalize(match) and "*" not in match:
@@ -262,10 +268,15 @@ def process(text, seed=None):
 
         text, wildcards_replaced = replace_wildcards(text)
         if not options_replaced and not wildcards_replaced:
-            return text
+            return text, option_indices
 
     logging.warning("[Vlad Wildcard Processor] Wildcard expansion limit reached; check for circular references.")
-    return text
+    return text, option_indices
+
+
+def process(text, seed=None):
+    """Expand wildcard syntax using seed digits as mixed-radix choice indices."""
+    return process_with_indices(text, seed)[0]
 
 
 class CombinationCountTooComplex(Exception):
@@ -496,3 +507,53 @@ def count_combinations(text, max_states=10000):
         return result
 
     return count(text)
+
+
+class VladWildcardProcessor:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "wildcard_text": ("STRING", {
+                    "multiline": True,
+                    "dynamicPrompts": False,
+                    "tooltip": "Enter a prompt using wildcard syntax.",
+                }),
+                "populated_text": ("STRING", {
+                    "multiline": True,
+                    "dynamicPrompts": False,
+                    "tooltip": "The text that will be send. HGets overwritten in populate mode.",
+                }),
+                "mode": (["populate", "fixed", "reproduce"], {"default": "populate", "tooltip":
+                    "populate: Before running the workflow, it overwrites the existing value of 'populated_text' with the prompt processed from 'wildcard_text'. In this mode, 'populated_text' cannot be edited.\n"
+                    "fixed: Ignores wildcard_text and keeps 'populated_text' as is. You can edit 'populated_text' in this mode.\n"
+                    "reproduce: This mode operates as 'fixed' mode only once for reproduction, and then it switches to 'populate' mode.\n"
+                    "Fixed also pauses automatic seed changes, including choices in populated_text. Use populate for automatic variation."
+                    }),
+                "seed": ("INT", {
+                    "default": 0,
+                    "min": 0,
+                    "max": 0xffffffffffffffff,
+                    "tooltip": "Determines the seed-indexed wildcard selections.",
+                }),
+                "Select to add Wildcard": (["Select the Wildcard to add to the text"] + get_wildcard_list(),),
+            },
+            "hidden": {"prompt": "PROMPT", "unique_id": "UNIQUE_ID"},
+        }
+
+    CATEGORY = "Vlad/Wildcards"
+    DESCRIPTION = "Processes wildcard prompts using deterministic seed-indexed selections."
+    RETURN_TYPES = ("STRING", "INT")
+    RETURN_NAMES = ("processed text", "option indices")
+    OUTPUT_IS_LIST = (False, True)
+    FUNCTION = "doit"
+
+    @staticmethod
+    def process(**kwargs):
+        return process(**kwargs)
+
+    def doit(self, *args, **kwargs):
+        mode = kwargs["mode"]
+        text = kwargs["wildcard_text"] if mode == "populate" or mode is True else kwargs["populated_text"]
+        processed_text, option_indices = process_with_indices(text=text, seed=kwargs["seed"])
+        return (processed_text, option_indices)

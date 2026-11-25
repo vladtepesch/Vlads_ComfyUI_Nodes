@@ -9,3 +9,5 @@ For example "portrait {photography|pencil drawing} of {man|woman|dog} {sitting a
 Adding 12 jobs with setting seed generation to "increment" guarantees to create a job for each combination.
 
 The read-only Combination count field includes nested expansions and refreshes after you stop typing.
+
+The node's `option indices` output contains the zero-based option indices selected during processing, in selection order. It includes inline option groups and wildcard lists; multi-select groups contribute one index per selected option.
