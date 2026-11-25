@@ -16,7 +16,7 @@ def _constant_text(value, prompt):
     return text if isinstance(text, str) else None
 
 
-def _constant_seed(value, prompt):
+def _constant_int(value, prompt):
     if type(value) is int:
         return value
     if not isinstance(value, list) or len(value) != 2:
@@ -61,9 +61,10 @@ def on_prompt(json_data):
 
         if mode == "populate":
             text = _constant_text(inputs["wildcard_text"], prompt)
-            seed = _constant_seed(inputs["seed"], prompt)
-            if text is not None and seed is not None:
-                inputs["populated_text"] = process(text, seed)
+            seed = _constant_int(inputs["seed"], prompt)
+            multiplicity = _constant_int(inputs.get("multiplicity", 1), prompt)
+            if text is not None and seed is not None and multiplicity is not None:
+                inputs["populated_text"] = process(text, seed, multiplicity)
                 inputs["mode"] = "reproduce"
                 PromptServer.instance.send_sync(
                     "vlad-wildcard-feedback",
@@ -90,9 +91,12 @@ async def count_combinations_endpoint(request):
     text = data.get("text") if isinstance(data, dict) else None
     if not isinstance(text, str):
         return web.json_response({"error": "Prompt text must be a string."}, status=400)
+    multiplicity = data.get("multiplicity", 1)
+    if type(multiplicity) is not int or multiplicity < 1:
+        return web.json_response({"error": "Multiplicity must be a positive integer."}, status=400)
 
     try:
-        count = count_combinations(text)
+        count = count_combinations(text, multiplicity=multiplicity)
     except CombinationCountTooComplex as error:
         return web.json_response({"error": str(error)}, status=422)
     return web.json_response({"count": str(count)})

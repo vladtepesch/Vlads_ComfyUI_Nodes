@@ -140,11 +140,15 @@ def _remove_comments(text):
     return "\n".join(lines)
 
 
-def process_with_indices(text, seed=None):
+def process_with_indices(text, seed=None, multiplicity=1):
     """Expand wildcard syntax and return selected zero-based option indices."""
+    if type(multiplicity) is not int or multiplicity < 1:
+        raise ValueError("Multiplicity must be a positive integer.")
+
     remaining_seed = int(seed or 0) & 0xFFFFFFFFFFFFFFFF
     wildcards = _load_wildcards()
-    option_indices = []
+    option_indices = [remaining_seed % multiplicity]
+    remaining_seed //= multiplicity
 
     def take_index(radix):
         nonlocal remaining_seed
@@ -274,17 +278,20 @@ def process_with_indices(text, seed=None):
     return text, option_indices
 
 
-def process(text, seed=None):
+def process(text, seed=None, multiplicity=1):
     """Expand wildcard syntax using seed digits as mixed-radix choice indices."""
-    return process_with_indices(text, seed)[0]
+    return process_with_indices(text, seed, multiplicity)[0]
 
 
 class CombinationCountTooComplex(Exception):
     pass
 
 
-def count_combinations(text, max_states=10000):
+def count_combinations(text, max_states=10000, multiplicity=1):
     """Count all selectable expansion paths, including nested choices."""
+    if type(multiplicity) is not int or multiplicity < 1:
+        raise ValueError("Multiplicity must be a positive integer.")
+
     wildcards = _load_wildcards()
     memo = {}
     states = 0
@@ -506,7 +513,7 @@ def count_combinations(text, max_states=10000):
         memo[key] = result
         return result
 
-    return count(text)
+    return count(text) * multiplicity
 
 
 class VladWildcardProcessor:
@@ -537,6 +544,12 @@ class VladWildcardProcessor:
                     "tooltip": "Determines the seed-indexed wildcard selections.",
                 }),
                 "Select to add Wildcard": (["Select the Wildcard to add to the text"] + get_wildcard_list(),),
+                "multiplicity": ("INT", {
+                    "default": 1,
+                    "min": 1,
+                    "step": 1,
+                    "tooltip": "Repeats each combination for this many consecutive seed values.",
+                }),
             },
             "hidden": {"prompt": "PROMPT", "unique_id": "UNIQUE_ID"},
         }
@@ -555,5 +568,9 @@ class VladWildcardProcessor:
     def doit(self, *args, **kwargs):
         mode = kwargs["mode"]
         text = kwargs["wildcard_text"] if mode == "populate" or mode is True else kwargs["populated_text"]
-        processed_text, option_indices = process_with_indices(text=text, seed=kwargs["seed"])
+        processed_text, option_indices = process_with_indices(
+            text=text,
+            seed=kwargs["seed"],
+            multiplicity=kwargs.get("multiplicity", 1),
+        )
         return (processed_text, option_indices)

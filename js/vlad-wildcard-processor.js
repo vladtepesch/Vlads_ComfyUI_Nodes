@@ -1,16 +1,17 @@
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 
-if (!document.getElementById("vlad-wildcard-combination-count-layout")) {
-    const style = document.createElement("style");
-    style.id = "vlad-wildcard-combination-count-layout";
-    style.textContent = `
-        .lg-node-widgets:has([data-widget-name="combination_count"]) {
-            grid-template-rows: auto minmax(min-content, 120px) min-content min-content min-content min-content !important;
-        }
-    `;
-    document.head.append(style);
+let layoutStyle = document.getElementById("vlad-wildcard-combination-count-layout");
+if (!layoutStyle) {
+    layoutStyle = document.createElement("style");
+    layoutStyle.id = "vlad-wildcard-combination-count-layout";
+    document.head.append(layoutStyle);
 }
+layoutStyle.textContent = `
+    .lg-node-widgets:has([data-widget-name="combination_count"]) {
+        grid-template-rows: auto minmax(min-content, 120px) min-content min-content min-content min-content min-content !important;
+    }
+`;
 
 const getWidgetInput = (widget) => widget.inputEl ?? widget.element?.querySelector?.("input, textarea");
 
@@ -37,8 +38,9 @@ app.registerExtension({
         const populatedWidget = getWidget("populated_text");
         const modeWidget = getWidget("mode");
         const wildcardWidget = getWidget("Select to add Wildcard");
-        if (!promptWidget || !populatedWidget || !modeWidget || !wildcardWidget) {
-            console.error("[Vlad Wildcard Processor] Expected prompt and selector widgets were not created.");
+        const multiplicityWidget = getWidget("multiplicity");
+        if (!promptWidget || !populatedWidget || !modeWidget || !wildcardWidget || !multiplicityWidget) {
+            console.error("[Vlad Wildcard Processor] Expected node widgets were not created.");
             return;
         }
         // Legacy DOM widget rows reserve 20px outside the element's height.
@@ -77,12 +79,13 @@ app.registerExtension({
                 const text = modeWidget.value === "populate" || modeWidget.value === true
                     ? promptWidget.value
                     : populatedWidget.value;
+                const multiplicity = multiplicityWidget.value;
                 countValue.textContent = "Counting...";
                 try {
                     const response = await api.fetchApi("/vlad_wildcard/combinations", {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ text }),
+                        body: JSON.stringify({ text, multiplicity }),
                     });
                     const result = await response.json();
                     if (requestId !== countRequest) return;
@@ -102,7 +105,7 @@ app.registerExtension({
         promptInput?.setAttribute("placeholder", "Wildcard Prompt (User input)");
         populatedInput?.setAttribute("placeholder", "Populated Prompt");
 
-        for (const widget of [promptWidget, populatedWidget]) {
+        for (const widget of [promptWidget, populatedWidget, multiplicityWidget]) {
             const callback = widget.callback;
             widget.callback = function (...args) {
                 callback?.apply(this, args);

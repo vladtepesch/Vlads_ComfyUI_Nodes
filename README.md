@@ -1,13 +1,14 @@
 # Vlad Wildcard Processor
 
 Modification of the comfyUI-impact-packs ImpactWildcardProcessor.
-The seed in this directly corresponds to a combination of the wildcards.
-So incrementing seed by 1 is guaranteed to give the next combination without repitition until the number of possible combinations is reaced.
+The seed maps deterministically to a combination of the wildcards. At the default multiplicity of 1, incrementing the seed by 1 visits the next combination without repetition until all combinations are used.
 
 For example "portrait {photography|pencil drawing} of {man|woman|dog} {sitting at a chair|standing in front of house}" has 2 * 3 * 2 = 12 possibilities, so so each (seed mod 12) is mapped to a unique combination.
 
-Adding 12 jobs with setting seed generation to "increment" guarantees to create a job for each combination.
+At multiplicity 1, adding 12 jobs with seed generation set to "increment" creates a job for each combination.
 
 The read-only Combination count field includes nested expansions and refreshes after you stop typing.
 
 The node's `option indices` output contains the zero-based option indices selected during processing, in selection order. It includes inline option groups and wildcard lists; multi-select groups contribute one index per selected option.
+
+`multiplicity` repeats each selection for that many consecutive seed values. Its zero-based repetition index is the first entry in `option indices`, and the Combination count is multiplied by the same value.
