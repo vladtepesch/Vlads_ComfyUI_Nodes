@@ -12,3 +12,5 @@ The read-only Combination count field includes nested expansions and refreshes a
 The node's `option indices` output contains the zero-based option indices selected during processing, in selection order. It includes inline option groups and wildcard lists; multi-select groups contribute one index per selected option.
 
 `multiplicity` repeats each selection for that many consecutive seed values. Its zero-based repetition index is the first entry in `option indices`, and the Combination count is multiplied by the same value.
+
+`Vlad Wildcard Filename` accepts the index list. `%0` inserts the multiplicity index; `%1`, `%2`, and so on select a trimmed comma-separated value from the corresponding line in `values`. If a line or selected value is missing, the numeric index is used. `%_` expands to all option placeholders followed by `%0`, joined with underscores.
