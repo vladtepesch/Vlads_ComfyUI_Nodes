@@ -15,4 +15,4 @@ The `option identifiers` output starts with the zero-based multiplicity index, f
 
 `multiplicity` repeats each selection for that many consecutive seed values. Its zero-based repetition index is the first entry in `option indices`, and the Combination count is multiplied by the same value.
 
-`Vlad Wildcard Filename` accepts the index list. `%0` inserts the multiplicity index; `%1`, `%2`, and so on select a trimmed comma-separated value from the corresponding line in `values`. If a line or selected value is missing, the numeric index is used. `%_` expands to all option placeholders followed by `%0`, joined with underscores.
+`Vlad Wildcard Filename` accepts the `option identifiers` list. `%0` inserts the multiplicity index; `%1`, `%2`, and so on insert the corresponding option identifier. `%_` expands to all option placeholders followed by `%0`, joined with underscores.
