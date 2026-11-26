@@ -150,14 +150,13 @@ def _remove_comments(text):
 
 
 def process_with_option_identifiers(text, seed=None, multiplicity=1):
-    """Expand wildcard syntax and return indices and selected option identifiers."""
+    """Expand wildcard syntax and return selected option identifiers."""
     if type(multiplicity) is not int or multiplicity < 1:
         raise ValueError("Multiplicity must be a positive integer.")
 
     remaining_seed = int(seed or 0) & 0xFFFFFFFFFFFFFFFF
     wildcards = _load_wildcards()
-    option_indices = [remaining_seed % multiplicity]
-    option_identifiers = [option_indices[0]]
+    option_identifiers = [remaining_seed % multiplicity]
     remaining_seed //= multiplicity
 
     def take_index(radix):
@@ -239,7 +238,6 @@ def process_with_option_identifiers(text, seed=None, multiplicity=1):
                 remaining_options = [options[index] for index in remaining_indices]
                 selected_position = choose_index(remaining_options)
                 selected_index = remaining_indices.pop(selected_position)
-                option_indices.append(selected_index)
                 option_text, identifier = _option_text_and_identifier(options[selected_index], selected_index)
                 option_identifiers.append(identifier)
                 selected.append(option_text)
@@ -260,7 +258,6 @@ def process_with_option_identifiers(text, seed=None, multiplicity=1):
         for match, options in resolved:
             if options:
                 selected_index = choose_index(options)
-                option_indices.append(selected_index)
                 selected, identifier = _option_text_and_identifier(options[selected_index], selected_index)
                 option_identifiers.append(identifier)
                 text_value = text_value.replace(f"__{match}__", selected, 1)
@@ -285,21 +282,15 @@ def process_with_option_identifiers(text, seed=None, multiplicity=1):
 
         text, wildcards_replaced = replace_wildcards(text)
         if not options_replaced and not wildcards_replaced:
-            return text, option_indices, option_identifiers
+            return text, option_identifiers
 
     logging.warning("[Vlad Wildcard Processor] Wildcard expansion limit reached; check for circular references.")
-    return text, option_indices, option_identifiers
-
-
-def process_with_indices(text, seed=None, multiplicity=1):
-    """Expand wildcard syntax and return selected zero-based option indices."""
-    processed_text, option_indices, _ = process_with_option_identifiers(text, seed, multiplicity)
-    return processed_text, option_indices
+    return text, option_identifiers
 
 
 def process(text, seed=None, multiplicity=1):
     """Expand wildcard syntax using seed digits as mixed-radix choice indices."""
-    return process_with_indices(text, seed, multiplicity)[0]
+    return process_with_option_identifiers(text, seed, multiplicity)[0]
 
 
 class CombinationCountTooComplex(Exception):
@@ -585,9 +576,9 @@ class VladWildcardProcessor:
 
     CATEGORY = "Vlad/Wildcards"
     DESCRIPTION = "Processes wildcard prompts using deterministic seed-indexed selections."
-    RETURN_TYPES = ("STRING", "INT", "*")
-    RETURN_NAMES = ("processed text", "option indices", "option identifiers")
-    OUTPUT_IS_LIST = (False, True, True)
+    RETURN_TYPES = ("STRING", "*")
+    RETURN_NAMES = ("processed text", "option identifiers")
+    OUTPUT_IS_LIST = (False, True)
     FUNCTION = "doit"
 
     @staticmethod
@@ -599,21 +590,16 @@ class VladWildcardProcessor:
         prompt = kwargs["prompt"]
         node = prompt.get(kwargs["unique_id"], {})
         node_inputs = node.get("inputs", {}) if isinstance(node, dict) else {}
-        preprocessed_indices = node_inputs.get("_vlad_option_indices")
         preprocessed_identifiers = node_inputs.get("_vlad_option_identifiers")
 
-        if mode == "reproduce" and isinstance(preprocessed_indices, list):
+        if mode == "reproduce" and isinstance(preprocessed_identifiers, list):
             processed_text = kwargs["populated_text"]
-            option_indices = preprocessed_indices
             option_identifiers = preprocessed_identifiers
         else:
             text = kwargs["wildcard_text"] if mode == "populate" or mode is True else kwargs["populated_text"]
-            processed_text, option_indices, option_identifiers = process_with_option_identifiers(
+            processed_text, option_identifiers = process_with_option_identifiers(
                 text=text,
                 seed=kwargs["seed"],
                 multiplicity=kwargs.get("multiplicity", 1),
             )
-        if not isinstance(option_identifiers, list):
-            option_identifiers = option_indices.copy()
-        print(f"[Vlad Wildcard Processor] option indices: {option_indices}")
-        return (processed_text, option_indices, option_identifiers)
+        return (processed_text, option_identifiers)

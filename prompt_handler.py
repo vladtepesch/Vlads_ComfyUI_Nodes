@@ -70,7 +70,6 @@ def on_prompt(json_data):
             if text is not None and seed is not None and multiplicity is not None:
                 (
                     inputs["populated_text"],
-                    inputs["_vlad_option_indices"],
                     inputs["_vlad_option_identifiers"],
                 ) = process_with_option_identifiers(text, seed, multiplicity)
                 inputs["mode"] = "reproduce"
