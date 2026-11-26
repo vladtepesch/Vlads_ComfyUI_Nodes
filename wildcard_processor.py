@@ -123,6 +123,15 @@ def _strip_weight(option):
     return WEIGHT_PATTERN.sub("", str(option), count=1)
 
 
+def _option_text_and_identifier(option, index):
+    option_text = _strip_weight(option)
+    text, separator, identifier = option_text.rpartition(":")
+    identifier = identifier.strip()
+    if separator and identifier and re.fullmatch(r"[\w.-]+", identifier):
+        return text.rstrip(), identifier
+    return option_text, index
+
+
 def _remove_comments(text):
     lines = []
     join_next = False
@@ -140,14 +149,15 @@ def _remove_comments(text):
     return "\n".join(lines)
 
 
-def process_with_indices(text, seed=None, multiplicity=1):
-    """Expand wildcard syntax and return selected zero-based option indices."""
+def process_with_option_identifiers(text, seed=None, multiplicity=1):
+    """Expand wildcard syntax and return indices and selected option identifiers."""
     if type(multiplicity) is not int or multiplicity < 1:
         raise ValueError("Multiplicity must be a positive integer.")
 
     remaining_seed = int(seed or 0) & 0xFFFFFFFFFFFFFFFF
     wildcards = _load_wildcards()
     option_indices = [remaining_seed % multiplicity]
+    option_identifiers = [option_indices[0]]
     remaining_seed //= multiplicity
 
     def take_index(radix):
@@ -230,7 +240,9 @@ def process_with_indices(text, seed=None, multiplicity=1):
                 selected_position = choose_index(remaining_options)
                 selected_index = remaining_indices.pop(selected_position)
                 option_indices.append(selected_index)
-                selected.append(_strip_weight(options[selected_index]))
+                option_text, identifier = _option_text_and_identifier(options[selected_index], selected_index)
+                option_identifiers.append(identifier)
+                selected.append(option_text)
 
             replaced = True
             return separator.join(selected)
@@ -249,7 +261,8 @@ def process_with_indices(text, seed=None, multiplicity=1):
             if options:
                 selected_index = choose_index(options)
                 option_indices.append(selected_index)
-                selected = _strip_weight(options[selected_index])
+                selected, identifier = _option_text_and_identifier(options[selected_index], selected_index)
+                option_identifiers.append(identifier)
                 text_value = text_value.replace(f"__{match}__", selected, 1)
                 replaced = True
             elif "/" not in _normalize(match) and "*" not in match:
@@ -272,10 +285,16 @@ def process_with_indices(text, seed=None, multiplicity=1):
 
         text, wildcards_replaced = replace_wildcards(text)
         if not options_replaced and not wildcards_replaced:
-            return text, option_indices
+            return text, option_indices, option_identifiers
 
     logging.warning("[Vlad Wildcard Processor] Wildcard expansion limit reached; check for circular references.")
-    return text, option_indices
+    return text, option_indices, option_identifiers
+
+
+def process_with_indices(text, seed=None, multiplicity=1):
+    """Expand wildcard syntax and return selected zero-based option indices."""
+    processed_text, option_indices, _ = process_with_option_identifiers(text, seed, multiplicity)
+    return processed_text, option_indices
 
 
 def process(text, seed=None, multiplicity=1):
@@ -367,7 +386,7 @@ def count_combinations(text, max_states=10000, multiplicity=1):
         for _ in range(selection_count):
             available = active_indices([options[index] for index in remaining])
             option_index = remaining.pop(available[0])
-            selected.append(_strip_weight(options[option_index]))
+            selected.append(_option_text_and_identifier(options[option_index], option_index)[0])
         return selected
 
     def count_option_selections(options, selection_range, separator, continuation):
@@ -383,7 +402,10 @@ def count_combinations(text, max_states=10000, multiplicity=1):
 
         total = 0
         for selection_count in selection_counts:
-            if not any(has_selection_syntax(str(option)) for option in options) and not has_selection_syntax(separator):
+            if not any(
+                has_selection_syntax(_option_text_and_identifier(option, index)[0])
+                for index, option in enumerate(options)
+            ) and not has_selection_syntax(separator):
                 visit()
                 paths = selection_paths(options, selection_count)
                 replacement = separator.join(first_selection(options, selection_count))
@@ -406,7 +428,8 @@ def count_combinations(text, max_states=10000, multiplicity=1):
                     option_index = remaining[position]
                     visit()
                     next_remaining = [index for index in remaining if index != option_index]
-                    next_selected = selected + [_strip_weight(options[option_index])]
+                    option_text = _option_text_and_identifier(options[option_index], option_index)[0]
+                    next_selected = selected + [option_text]
                     count += choose(next_remaining, next_selected)
                 return count
 
@@ -484,14 +507,19 @@ def count_combinations(text, max_states=10000, multiplicity=1):
                 )
 
             if options:
-                plain_options = all(not has_selection_syntax(_strip_weight(option)) for option in options)
+                plain_options = all(
+                    not has_selection_syntax(_option_text_and_identifier(option, option_index)[0])
+                    for option_index, option in enumerate(options)
+                )
                 if plain_options:
                     option_indices = active_indices(options)
                     visit()
                     result = count_wildcard_batch(
                         index + 1,
                         match.end(),
-                        before + _strip_weight(options[option_indices[0]]),
+                        before + _option_text_and_identifier(
+                            options[option_indices[0]], option_indices[0]
+                        )[0],
                         True,
                     )
                     return result * len(option_indices)
@@ -499,7 +527,8 @@ def count_combinations(text, max_states=10000, multiplicity=1):
                 result = 0
                 for option_index in active_indices(options):
                     visit()
-                    result += continue_with(_strip_weight(options[option_index]), True)
+                    option_text = _option_text_and_identifier(options[option_index], option_index)[0]
+                    result += continue_with(option_text, True)
                 return result
 
             keyword = match.group(1)
@@ -556,9 +585,9 @@ class VladWildcardProcessor:
 
     CATEGORY = "Vlad/Wildcards"
     DESCRIPTION = "Processes wildcard prompts using deterministic seed-indexed selections."
-    RETURN_TYPES = ("STRING", "INT")
-    RETURN_NAMES = ("processed text", "option indices")
-    OUTPUT_IS_LIST = (False, True)
+    RETURN_TYPES = ("STRING", "INT", "*")
+    RETURN_NAMES = ("processed text", "option indices", "option identifiers")
+    OUTPUT_IS_LIST = (False, True, True)
     FUNCTION = "doit"
 
     @staticmethod
@@ -571,16 +600,20 @@ class VladWildcardProcessor:
         node = prompt.get(kwargs["unique_id"], {})
         node_inputs = node.get("inputs", {}) if isinstance(node, dict) else {}
         preprocessed_indices = node_inputs.get("_vlad_option_indices")
+        preprocessed_identifiers = node_inputs.get("_vlad_option_identifiers")
 
         if mode == "reproduce" and isinstance(preprocessed_indices, list):
             processed_text = kwargs["populated_text"]
             option_indices = preprocessed_indices
+            option_identifiers = preprocessed_identifiers
         else:
             text = kwargs["wildcard_text"] if mode == "populate" or mode is True else kwargs["populated_text"]
-            processed_text, option_indices = process_with_indices(
+            processed_text, option_indices, option_identifiers = process_with_option_identifiers(
                 text=text,
                 seed=kwargs["seed"],
                 multiplicity=kwargs.get("multiplicity", 1),
             )
+        if not isinstance(option_identifiers, list):
+            option_identifiers = option_indices.copy()
         print(f"[Vlad Wildcard Processor] option indices: {option_indices}")
-        return (processed_text, option_indices)
+        return (processed_text, option_indices, option_identifiers)
