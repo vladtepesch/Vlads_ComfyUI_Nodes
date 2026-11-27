@@ -17,6 +17,11 @@ class VladWildcardFilename:
     INPUT_IS_LIST = True
     FUNCTION = "build_filename"
 
+    @classmethod
+    def IS_CHANGED(cls, **kwargs):
+        import time
+        return time.time()
+    
     def build_filename(self, filename_template, option_identifiers):
         print(
             f"[Vlad Wildcard Filename] filename_template: {filename_template}, "
