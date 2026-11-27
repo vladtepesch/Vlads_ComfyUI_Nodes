@@ -33,6 +33,6 @@ Additionally the node evaluates the following placeholders:
   - `%millisecond%`:  inserts the current millisecond 
   - `%microsecond%`:  inserts the current microsecond
 
-# Vlad Upscale Image to Scale
+# Vlad Image Upscale By
 
-This node repeatedly applies an upscale model until the image reaches or exceeds the requested scale relative to its input dimensions. It then resizes the result to the exact target dimensions using the selected ImageScaleBy-style interpolation method.
+This node applies an upscale model and resizes the result to the exact target dimensions using the selected ImageScaleBy-style interpolation method. If `loop_upscale` is enabled the mode upscale is repeated until  requested scale is reached or exceeded and then downscaled (with the selected method) to the exact requested scale; if disabled the model upscale is executed once and the selected scaling method is used.
