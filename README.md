@@ -13,4 +13,26 @@ The `option identifiers` output starts with the zero-based multiplicity index, f
 
 `multiplicity` repeats each selection for that many consecutive seed values. Its zero-based repetition index is the first entry in `option identifiers`, and the Combination count is multiplied by the same value.
 
-`Vlad Wildcard Filename` accepts the `option identifiers` list. `%0` inserts the multiplicity index; `%1`, `%2`, and so on insert the corresponding option identifier. `%_` expands to all option placeholders followed by `%0`, joined with underscores.
+
+# Vlad Wildcard Filename
+
+This node assists in building a filename based on the chosen options from the `Vlad Wildcard Processor`.
+
+`Vlad Wildcard Filename` accepts the `option identifiers` list from the processor. `%0` inserts the multiplicity index; `%1`, `%2`, and so on insert the corresponding option identifier (see the nodes on `option identifiers` on the processor node). `%_` expands to all option placeholders followed by `%0`, joined with underscores.
+
+Additionally the node evaluates the following placeholders: 
+
+  - `%datetime%`:     shorthand for %year%-%month%-%day%T%hour%-%minute%-%second%.%millisecond%
+  - `%time%`:         shorthand for %hour%-%minute%-%second%.%millisecond%
+  - `%year%`:         inserts the current year
+  - `%month%`:        inserts the current month
+  - `%day%`:          inserts the current day
+  - `%hour%`:         inserts the current hour
+  - `%minute%`:       inserts the current minute
+  - `%second%`:       inserts the current second
+  - `%millisecond%`:  inserts the current millisecond 
+  - `%microsecond%`:  inserts the current microsecond
+
+# Vlad Upscale Image to Scale
+
+This node repeatedly applies an upscale model until the image reaches or exceeds the requested scale relative to its input dimensions. It then resizes the result to the exact target dimensions using the selected ImageScaleBy-style interpolation method.
