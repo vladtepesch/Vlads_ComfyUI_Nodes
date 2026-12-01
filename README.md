@@ -18,7 +18,7 @@ The `option identifiers` output starts with the zero-based multiplicity index, f
 
 This node assists in building a filename based on the chosen options from the `Vlad Wildcard Processor`.
 
-`Vlad Wildcard Filename` accepts the `option identifiers` list from the processor. `%0` inserts the multiplicity index; `%1`, `%2`, and so on insert the corresponding option identifier (see the nodes on `option identifiers` on the processor node). `%_` expands to all option placeholders followed by `%0`, joined with underscores.
+`Vlad Wildcard Filename` accepts the `option identifiers` list from the processor. `%0` inserts the multiplicity index; `%1`, `%2`, and so on insert the corresponding option identifier (see the notes on `option identifiers` on the processor node). `%_` expands to all option placeholders followed by `%0`, joined with underscores.
 
 Additionally the node evaluates the following placeholders: 
 
@@ -35,4 +35,4 @@ Additionally the node evaluates the following placeholders:
 
 # Vlad Image Upscale By
 
-This node applies an upscale model and resizes the result to the exact target dimensions using the selected ImageScaleBy-style interpolation method. If `loop_upscale` is enabled the mode upscale is repeated until  requested scale is reached or exceeded and then downscaled (with the selected method) to the exact requested scale; if disabled the model upscale is executed once and the selected scaling method is used.
+This node applies an upscale model and resizes the result to the exact target dimensions using the selected ImageScaleBy-style interpolation method. If `loop_upscale` is enabled the model upscale is repeated until  requested scale is reached or exceeded and then downscaled (with the selected method) to the exact requested scale; if disabled the model upscale is executed once and the selected scaling method is used for the resizing to the target scale.
